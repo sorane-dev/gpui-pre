@@ -871,39 +871,25 @@ mod tests {
     #[gpui::test]
     fn image_object_fit_cover_crops_to_element_bounds(cx: &mut TestAppContext) {
         let window = cx.add_empty_window();
-        let image = test_image_with_size(200, 100);
-        window.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, _| {
-            img(ImageSource::Render(image.clone()))
-                .size_full()
-                .object_fit(ObjectFit::Fill)
-                .into_any_element()
-        });
-        let full_tile_bounds = window.update(|window, _| {
-            window
-                .rendered_frame
-                .scene
-                .polychrome_sprites
-                .last()
-                .expect("fill image should paint a sprite")
-                .tile
-                .bounds
-        });
-
         window.draw(point(px(10.), px(20.)), size(px(100.), px(100.)), |_, _| {
-            img(ImageSource::Render(image))
+            img(ImageSource::Render(test_image_with_size(200, 100)))
                 .size_full()
                 .object_fit(ObjectFit::Cover)
                 .into_any_element()
         });
 
-        let (rendered_bounds, rendered_tile_bounds, scale_factor) = window.update(|window, _| {
+        let (rendered_bounds, uv, scale_factor) = window.update(|window, _| {
             let sprite = window
                 .rendered_frame
                 .scene
                 .polychrome_sprites
                 .last()
                 .expect("cover image should paint a sprite");
-            (sprite.bounds, sprite.tile.bounds, window.scale_factor())
+            (
+                sprite.bounds,
+                [sprite.uv_left, sprite.uv_top, sprite.uv_width, sprite.uv_height],
+                window.scale_factor(),
+            )
         });
         assert_eq!(
             rendered_bounds,
@@ -912,15 +898,8 @@ mod tests {
                 size: size(px(100.).scale(scale_factor), px(100.).scale(scale_factor)),
             }
         );
-        assert_eq!(
-            (
-                rendered_tile_bounds.origin.x.0 - full_tile_bounds.origin.x.0,
-                rendered_tile_bounds.origin.y.0 - full_tile_bounds.origin.y.0,
-                rendered_tile_bounds.size.width.0,
-                rendered_tile_bounds.size.height.0,
-            ),
-            (50, 0, 100, 100),
-        );
+        // Cover selects the middle 100 pixels of the 200-pixel texture using UV coordinates.
+        assert_eq!(uv, [0.25, 0., 0.5, 1.]);
     }
 
     #[gpui::test]
